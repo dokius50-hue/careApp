@@ -1,6 +1,27 @@
-# CaritasApp
+# Shopeto (CaritasApp)
 
 A mobile-first Progressive Web App for charity shop management. Tracks daily income, expenses, bank transactions, and volunteer hours across one or more organisations. Built for ease of use on a mobile phone browser, with clean A4-printable exports.
+
+## How it works
+
+Open the app on your phone, sign in, and use the bottom tabs. Cash, bank, and volunteer hours stay with the organisation — then export a printable PDF when you need a report.
+
+| Sign in | Home | Cash |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/01-sign-in.png" width="240" alt="Shopeto sign-in screen"> | <img src="docs/screenshots/02-home.png" width="240" alt="Home dashboard with today's balances"> | <img src="docs/screenshots/04-cash.png" width="240" alt="Cash page with income and expenses"> |
+| Sign in or create an account | Today's bank, cash, and hours | Log till takings and costs |
+
+| Add an entry | Bank | Volunteers |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/05-add-income.png" width="240" alt="Add income form"> | <img src="docs/screenshots/06-bank.png" width="240" alt="Bank balance and transactions"> | <img src="docs/screenshots/07-volunteers.png" width="240" alt="Volunteer hours history"> |
+| Name, amount, date, and tags | Deposits, withdrawals, running balance | Hours per volunteer, by day |
+
+| Reports | Settings |
+|:---:|:---:|
+| <img src="docs/screenshots/03-export-report.png" width="240" alt="Export report overlay"> | <img src="docs/screenshots/09-settings.png" width="240" alt="Settings page"> |
+| Pick a date range and sections, then generate a PDF or email it | Font size, language, organisation, and members |
+
+To regenerate these screenshots while the dev server is running: `node scripts/capture-screenshots.mjs`
 
 ---
 
