@@ -88,7 +88,7 @@ curl -s -X POST "https://nnaqadncxiciwwbwurcm.supabase.co/functions/v1/send-repo
 
 ## Repo and docs
 
-- **Main app/docs:** `README_caritasApp.md` (principles, schema, pages, export overlay, i18n, PWA).
+- **Main app/docs:** `README.md` (shown on GitHub; principles, schema, pages, export overlay, i18n, PWA).
 - **Handover:** this file (`HANDOVER.md`).
 
 To commit and push:
