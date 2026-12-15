@@ -125,20 +125,17 @@ export const AuthProvider = ({ children }) => {
     },
     signInWithOtp: async (params) => {
       const betterAuth = getBetterAuth();
-      if (betterAuth?.signIn?.magicLink) {
-        const result = await betterAuth.signIn.magicLink({
-          email: params.email,
-          callbackURL: baseUrl
-        });
-        if (result?.error) {
-          return { data: {}, error: { message: result.error.message || 'Could not send login link' } };
-        }
-        return { data: {}, error: null };
+      if (!betterAuth?.signIn?.magicLink) {
+        return { data: {}, error: { message: 'Sign-in links are not available right now.' } };
       }
-      return supabase.auth.signInWithOtp({
-        ...params,
-        options: { emailRedirectTo: baseUrl }
+      const result = await betterAuth.signIn.magicLink({
+        email: params.email,
+        callbackURL: baseUrl
       });
+      if (result?.error) {
+        return { data: {}, error: { message: result.error.message || 'Could not send login link' } };
+      }
+      return { data: {}, error: null };
     }
   };
 
