@@ -18,3 +18,9 @@ export const supabase = createClient({
 });
 
 debugLog('supabase.js:init', 'neon_client_created', {}, 'H2');
+
+export function getBetterAuth() {
+  return typeof supabase.auth.getBetterAuthInstance === 'function'
+    ? supabase.auth.getBetterAuthInstance()
+    : null;
+}

@@ -1,15 +1,18 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase.js';
+import { supabase, getBetterAuth } from '../lib/supabase.js';
 import { debugLog } from '../lib/debugLog.js';
 
 const AuthContext = createContext(null);
 
 function getRedirectBaseUrl() {
+  const production = (import.meta.env.VITE_APP_URL || 'https://shopeto.org').replace(/\/$/, '');
   if (typeof window !== 'undefined' && window.location?.origin) {
-    return window.location.origin;
+    const origin = window.location.origin;
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+      return origin;
+    }
   }
-  if (import.meta.env.VITE_APP_URL) return import.meta.env.VITE_APP_URL;
-  return 'https://shopeto.org';
+  return production;
 }
 
 export const AuthProvider = ({ children }) => {
@@ -21,18 +24,32 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     let isMounted = true;
 
-    supabase.auth.getSession().then(({ data, error }) => {
-      // #region agent log
-      debugLog('AuthContext.jsx:getSession', 'getSession_result', {
-        hasSession: !!data?.session,
-        errorMessage: error?.message ?? null
-      }, 'H3');
-      // #endregion
-      if (!isMounted) return;
-      setSession(data?.session ?? null);
-      setUser(data?.session?.user ?? null);
-      setLoading(false);
-    });
+    const consumeMagicLink = async () => {
+      if (typeof window === 'undefined') return;
+      const path = window.location.pathname;
+      if (path === '/update-password' || path === '/reset-password') return;
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('token');
+      if (!token) return;
+      const betterAuth = getBetterAuth();
+      if (!betterAuth?.magicLink?.verify) return;
+      await betterAuth.magicLink.verify({ query: { token } });
+    };
+
+    consumeMagicLink()
+      .catch(() => {})
+      .finally(() => {
+        supabase.auth.getSession().then(({ data, error }) => {
+          debugLog('AuthContext.jsx:getSession', 'getSession_result', {
+            hasSession: !!data?.session,
+            errorMessage: error?.message ?? null
+          }, 'H3');
+          if (!isMounted) return;
+          setSession(data?.session ?? null);
+          setUser(data?.session?.user ?? null);
+          setLoading(false);
+        });
+      });
 
     const {
       data: { subscription }
@@ -57,10 +74,7 @@ export const AuthProvider = ({ children }) => {
     clearJustRegistered: () => setJustRegistered(false),
     setJustRegistered,
     signIn: async (params) => {
-      const betterAuth =
-        typeof supabase.auth.getBetterAuthInstance === 'function'
-          ? supabase.auth.getBetterAuthInstance()
-          : null;
+      const betterAuth = getBetterAuth();
       if (betterAuth?.signIn?.email) {
         const result = await betterAuth.signIn.email({
           email: params.email,
@@ -97,15 +111,35 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
       return result;
     },
-    resetPasswordForEmail: (email) =>
-      supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${baseUrl}/update-password`
-      }),
-    signInWithOtp: (params) =>
-      supabase.auth.signInWithOtp({
+    resetPasswordForEmail: async (email) => {
+      const betterAuth = getBetterAuth();
+      const redirectTo = `${baseUrl}/update-password`;
+      if (betterAuth?.requestPasswordReset) {
+        const result = await betterAuth.requestPasswordReset({ email, redirectTo });
+        if (result?.error) {
+          return { data: {}, error: { message: result.error.message || 'Could not send reset email' } };
+        }
+        return { data: {}, error: null };
+      }
+      return supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    },
+    signInWithOtp: async (params) => {
+      const betterAuth = getBetterAuth();
+      if (betterAuth?.signIn?.magicLink) {
+        const result = await betterAuth.signIn.magicLink({
+          email: params.email,
+          callbackURL: baseUrl
+        });
+        if (result?.error) {
+          return { data: {}, error: { message: result.error.message || 'Could not send login link' } };
+        }
+        return { data: {}, error: null };
+      }
+      return supabase.auth.signInWithOtp({
         ...params,
         options: { emailRedirectTo: baseUrl }
-      })
+      });
+    }
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

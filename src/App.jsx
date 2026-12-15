@@ -35,16 +35,16 @@ const App = () => {
     );
   }
 
+  if (pathname === '/update-password' || pathname === '/reset-password') {
+    return <UpdatePasswordPage />;
+  }
+
   if (!user) {
     return <AuthPage />;
   }
 
   if (justRegistered) {
     return <WelcomePage />;
-  }
-
-  if (pathname === '/update-password') {
-    return <UpdatePasswordPage />;
   }
 
   if (!orgLoading && orgs.length === 0) {

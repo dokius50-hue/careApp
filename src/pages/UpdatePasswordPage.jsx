@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { supabase } from '../lib/supabase.js';
+import { supabase, getBetterAuth } from '../lib/supabase.js';
 
 const UpdatePasswordPage = () => {
   const { t } = useTranslation();
@@ -10,6 +10,12 @@ const UpdatePasswordPage = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const resetToken = useMemo(() => {
+    if (typeof window === 'undefined') return '';
+    const query = new URLSearchParams(window.location.search);
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    return query.get('token') || hash.get('token') || '';
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -23,7 +29,18 @@ const UpdatePasswordPage = () => {
       return;
     }
     setLoading(true);
-    const { error: updateError } = await supabase.auth.updateUser({ password });
+    const betterAuth = getBetterAuth();
+    let updateError = null;
+    if (resetToken && betterAuth?.resetPassword) {
+      const result = await betterAuth.resetPassword({
+        newPassword: password,
+        token: resetToken
+      });
+      if (result?.error) updateError = { message: result.error.message || 'Could not update password' };
+    } else {
+      const result = await supabase.auth.updateUser({ password });
+      updateError = result.error;
+    }
     setLoading(false);
     if (updateError) {
       setError(
