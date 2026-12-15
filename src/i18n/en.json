@@ -17,13 +17,13 @@
     "password": "Password",
     "loading": "...",
     "forgotPassword": "Forgot password?",
-    "forgotTitle": "Reset or sign in with a link",
+    "forgotTitle": "Email yourself a sign-in button",
     "forgotEmailRequired": "Please enter your email address.",
-    "forgotResetPassword": "Reset my password",
-    "forgotMagicLink": "Send me a one-time sign-in link",
+    "forgotResetPassword": "Set a new password instead",
+    "forgotMagicLink": "Email me a sign-in button",
     "forgotBack": "Back to sign in",
-    "forgotResetSent": "Check your email to set a new password.",
-    "forgotMagicLinkSent": "Check your email for a sign-in link (valid for 1 hour).",
+    "forgotResetSent": "Check your email and click Reset Password. There is no code to type.",
+    "forgotMagicLinkSent": "Check your email from Shopeto and click Sign In. There is no code to type.",
     "emailRateLimitExceeded": "Too many emails sent. Please try again in a few minutes."
   },
   "welcome": {

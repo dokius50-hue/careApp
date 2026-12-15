@@ -116,17 +116,17 @@ const AuthPage = () => {
                   type="button"
                   className="w-full py-2.5 rounded-full bg-gradient-to-r from-auth-teal to-auth-violet text-white text-sm font-semibold disabled:opacity-60 hover:brightness-110 transition-all shadow-md"
                   disabled={forgotLoading}
-                  onClick={() => handleForgotSubmit('reset')}
+                  onClick={() => handleForgotSubmit('magic')}
                 >
-                  {forgotLoading ? t('auth.loading') : t('auth.forgotResetPassword')}
+                  {forgotLoading ? t('auth.loading') : t('auth.forgotMagicLink')}
                 </button>
                 <button
                   type="button"
                   className="w-full py-2.5 rounded-full border border-auth-teal/60 text-auth-teal text-sm font-semibold disabled:opacity-60 hover:bg-auth-teal/10 transition-all"
                   disabled={forgotLoading}
-                  onClick={() => handleForgotSubmit('magic')}
+                  onClick={() => handleForgotSubmit('reset')}
                 >
-                  {t('auth.forgotMagicLink')}
+                  {t('auth.forgotResetPassword')}
                 </button>
               </div>
               <button

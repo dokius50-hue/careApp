@@ -17,13 +17,13 @@
     "password": "Password",
     "loading": "...",
     "forgotPassword": "Password dimenticata?",
-    "forgotTitle": "Reimposta o accedi con un link",
+    "forgotTitle": "Ricevi un pulsante di accesso via email",
     "forgotEmailRequired": "Inserisci il tuo indirizzo email.",
-    "forgotResetPassword": "Reimposta la mia password",
-    "forgotMagicLink": "Invia un link di accesso monouso",
+    "forgotResetPassword": "Imposta invece una nuova password",
+    "forgotMagicLink": "Inviami un pulsante di accesso",
     "forgotBack": "Torna all'accesso",
-    "forgotResetSent": "Controlla la tua email per impostare una nuova password.",
-    "forgotMagicLinkSent": "Controlla la tua email per il link di accesso (valido 1 ora).",
+    "forgotResetSent": "Controlla l'email e clicca Reimposta password. Non c'è nessun codice da inserire.",
+    "forgotMagicLinkSent": "Controlla l'email da Shopeto e clicca Accedi. Non c'è nessun codice da inserire.",
     "emailRateLimitExceeded": "Troppe email inviate. Riprova tra qualche minuto."
   },
   "welcome": {
