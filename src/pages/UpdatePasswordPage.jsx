@@ -26,7 +26,9 @@ const UpdatePasswordPage = () => {
     const { error: updateError } = await supabase.auth.updateUser({ password });
     setLoading(false);
     if (updateError) {
-      setError(updateError.message);
+      setError(
+        `${updateError.message}. If this fails, go back to sign in and use forgot password.`
+      );
       return;
     }
     navigate('/', { replace: true });

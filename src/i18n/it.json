@@ -125,7 +125,11 @@
     "noEntries": "Nessuna voce ancora",
     "export": "Esporta",
     "netCashPosition": "Posizione di cassa netta",
+    "cashOnHand": "Cassa disponibile",
     "bankAccountPosition": "Posizione conto bancario",
+    "account": "Conto",
+    "accountCash": "Cassa disponibile",
+    "accountBank": "Conto bancario",
     "editIncome": "Modifica entrata",
     "editExpense": "Modifica uscita"
   },
@@ -191,11 +195,14 @@
     }
   },
   "bank": {
-    "currentBalance": "Saldo corrente",
+    "currentBalance": "Saldo bancario corrente",
     "noBankAccount": "Nessun conto bancario configurato",
     "noOrgCreateFirst": "Crea un'organizzazione per usare la banca.",
     "deposit": "Versamento",
     "withdraw": "Prelievo",
+    "counterparty": "Contropartita",
+    "counterpartyCash": "Cassa disponibile (trasferimento)",
+    "counterpartyExternal": "Esterno (nessun impatto sulla cassa)",
     "amount": "Importo",
     "note": "Nota",
     "date": "Data",

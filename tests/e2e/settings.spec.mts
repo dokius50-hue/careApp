@@ -12,7 +12,7 @@ test('add member: UI output and network/console', async ({ page }) => {
   const responseStatuses: { url: string; status: number }[] = [];
   page.on('response', (res) => {
     const u = res.url();
-    if (u.includes('supabase') && u.includes('rest')) {
+    if (u.includes('rpc') || ((u.includes('supabase') || u.includes('neon')) && u.includes('rest'))) {
       responseStatuses.push({ url: u.split('?')[0], status: res.status() });
     }
   });

@@ -125,7 +125,11 @@
     "noEntries": "No entries yet",
     "export": "Export",
     "netCashPosition": "Net cash position",
+    "cashOnHand": "Cash on hand",
     "bankAccountPosition": "Bank account position",
+    "account": "Account",
+    "accountCash": "Cash on hand",
+    "accountBank": "Bank account",
     "editIncome": "Edit income",
     "editExpense": "Edit expense"
   },
@@ -191,11 +195,14 @@
     }
   },
   "bank": {
-    "currentBalance": "Current balance",
+    "currentBalance": "Current bank balance",
     "noBankAccount": "No bank account set up",
     "noOrgCreateFirst": "Create an organisation to use the bank.",
     "deposit": "Deposit",
     "withdraw": "Withdraw",
+    "counterparty": "Counter-account",
+    "counterpartyCash": "Cash on hand (transfer)",
+    "counterpartyExternal": "External (no cash impact)",
     "amount": "Amount",
     "note": "Note",
     "date": "Date",

@@ -3,6 +3,15 @@
   command = "npm run build"
   publish = "dist"
 
+# Public client URLs (these are in the browser bundle). Resend stays in Netlify UI env.
+[build.environment]
+  VITE_NEON_AUTH_BASE_URL = "https://ep-fragrant-scene-bj334e14.neonauth.c-3.eu-west-2.aws.neon.tech/neondb/auth"
+  VITE_NEON_DATA_API_URL = "https://ep-fragrant-scene-bj334e14.apirest.c-3.eu-west-2.aws.neon.tech/neondb/rest/v1"
+  VITE_APP_URL = "https://shopeto.org"
+
+[functions]
+  directory = "netlify/functions"
+
 # SPA: serve index.html for client-side routes
 [[redirects]]
   from = "/*"

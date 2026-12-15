@@ -1,23 +1,20 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@neon/neon-js/supabase';
 import { debugLog } from './debugLog.js';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const AUTH_URL = import.meta.env.VITE_NEON_AUTH_BASE_URL;
+const DATA_API_URL = import.meta.env.VITE_NEON_DATA_API_URL;
 
-// #region agent log
-debugLog('supabase.js:env', 'env_check', { hasUrl: !!SUPABASE_URL, hasKey: !!SUPABASE_ANON_KEY }, 'H1');
-// #endregion
+debugLog('supabase.js:env', 'env_check', { hasAuth: !!AUTH_URL, hasDataApi: !!DATA_API_URL }, 'H1');
 
-if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+if (!AUTH_URL || !DATA_API_URL) {
   // eslint-disable-next-line no-console
-  console.warn(
-    'Supabase URL or anon key missing. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your .env file.'
-  );
+  console.warn('Neon Auth or Data API URL missing. Set VITE_NEON_AUTH_BASE_URL and VITE_NEON_DATA_API_URL in .env.');
 }
 
-export const supabase = createClient(SUPABASE_URL || '', SUPABASE_ANON_KEY || '');
+// Kept as `supabase` so existing .from() / .auth / .rpc() call sites stay the same.
+export const supabase = createClient({
+  auth: { url: AUTH_URL || 'https://invalid.local/auth' },
+  dataApi: { url: DATA_API_URL || 'https://invalid.local/rest/v1' }
+});
 
-// #region agent log
-debugLog('supabase.js:init', 'supabase_client_created', {}, 'H2');
-// #endregion
-
+debugLog('supabase.js:init', 'neon_client_created', {}, 'H2');

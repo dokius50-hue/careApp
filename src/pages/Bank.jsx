@@ -6,6 +6,7 @@ import ExportOverlay from '../components/ExportOverlay.jsx';
 import FormModal, { formModalClasses as fm } from '../components/FormModal.jsx';
 import { formatDisplayDate, formatDateDMonYYYY, formatDisplayMonthYear, getLocalDateString, parseDisplayDateToIso } from '../lib/dates.js';
 import { formatEuro, parseEuroToCents } from '../lib/money.js';
+import { BANK_NOTE_MARKERS, appendMarkerToNote } from '../lib/ledgerMarkers.js';
 
 const BankPage = () => {
   const { t, i18n } = useTranslation();
@@ -20,15 +21,26 @@ const BankPage = () => {
   const [editingTx, setEditingTx] = useState(null);
   const [showNoOrgStartingBalance, setShowNoOrgStartingBalance] = useState(false);
   const [noOrgSubmitError, setNoOrgSubmitError] = useState('');
+  const [depositCounterparty, setDepositCounterparty] = useState('cash');
+  const [withdrawCounterparty, setWithdrawCounterparty] = useState('cash');
+  const [netCashCents, setNetCashCents] = useState(null);
 
   const loadData = async () => {
     if (!currentOrgId) return;
 
-    const { data: accounts } = await supabase
-      .from('bank_accounts')
-      .select('id, opening_balance_cents')
-      .eq('org_id', currentOrgId)
-      .limit(1);
+    const [{ data: accounts }, incomeRes, expenseRes] = await Promise.all([
+      supabase
+        .from('bank_accounts')
+        .select('id, opening_balance_cents')
+        .eq('org_id', currentOrgId)
+        .limit(1),
+      supabase.from('income_entries').select('amount_cents').eq('org_id', currentOrgId),
+      supabase.from('expense_entries').select('amount_cents').eq('org_id', currentOrgId)
+    ]);
+
+    const totalIncomeCents = (incomeRes.data ?? []).reduce((s, r) => s + (r.amount_cents || 0), 0);
+    const totalExpenseCents = (expenseRes.data ?? []).reduce((s, r) => s + (r.amount_cents || 0), 0);
+    setNetCashCents(totalIncomeCents - totalExpenseCents);
 
     const active = accounts?.[0] ?? null;
     setBankAccount(active);
@@ -64,14 +76,19 @@ const BankPage = () => {
     const note = form.note.value.trim() || null;
     const date = parseDisplayDateToIso(form.date.value);
     if (amountCents <= 0 || !bankAccount?.id) return;
+    const finalNote =
+      depositCounterparty === 'external'
+        ? appendMarkerToNote(note, BANK_NOTE_MARKERS.noCashImpact)
+        : note;
     await supabase.from('bank_transactions').insert({
       org_id: currentOrgId,
       amount_cents: amountCents,
-      note,
+      note: finalNote,
       date,
       type: 'deposit'
     });
     setShowDeposit(false);
+    setDepositCounterparty('cash');
     void loadData();
   };
 
@@ -82,14 +99,19 @@ const BankPage = () => {
     const note = form.note.value.trim() || null;
     const date = parseDisplayDateToIso(form.date.value);
     if (amountCents <= 0 || !bankAccount?.id) return;
+    const finalNote =
+      withdrawCounterparty === 'external'
+        ? appendMarkerToNote(note, BANK_NOTE_MARKERS.noCashImpact)
+        : note;
     await supabase.from('bank_transactions').insert({
       org_id: currentOrgId,
       amount_cents: amountCents,
-      note,
+      note: finalNote,
       date,
       type: 'withdrawal'
     });
     setShowWithdraw(false);
+    setWithdrawCounterparty('cash');
     void loadData();
   };
 
@@ -198,6 +220,9 @@ const BankPage = () => {
         ) : (
           <p className="mt-1 text-sm">...</p>
         )}
+        <p className="mt-2 text-sm text-slate-300">
+          {t('incomeExpenses.netCashPosition')}: {netCashCents == null ? '—' : formatEuro(netCashCents)}
+        </p>
       </section>
 
       {bankAccount && (
@@ -261,6 +286,18 @@ const BankPage = () => {
         <FormModal open onClose={() => setShowDeposit(false)} title={t('bank.deposit')}>
           <form onSubmit={handleDeposit} className="space-y-3">
             <label className={fm.label}>
+              {t('bank.counterparty')}
+              <select
+                className={`mt-1 ${fm.input}`}
+                value={depositCounterparty}
+                onChange={(e) => setDepositCounterparty(e.target.value)}
+                data-testid="bank-deposit-counterparty"
+              >
+                <option value="cash">{t('bank.counterpartyCash')}</option>
+                <option value="external">{t('bank.counterpartyExternal')}</option>
+              </select>
+            </label>
+            <label className={fm.label}>
               {t('bank.amount')}
               <div className="relative mt-1">
                 <span className={fm.amountEuroPrefix} aria-hidden>€</span>
@@ -290,6 +327,18 @@ const BankPage = () => {
       {showWithdraw && (
         <FormModal open onClose={() => setShowWithdraw(false)} title={t('bank.withdraw')}>
           <form onSubmit={handleWithdraw} className="space-y-3">
+            <label className={fm.label}>
+              {t('bank.counterparty')}
+              <select
+                className={`mt-1 ${fm.input}`}
+                value={withdrawCounterparty}
+                onChange={(e) => setWithdrawCounterparty(e.target.value)}
+                data-testid="bank-withdraw-counterparty"
+              >
+                <option value="cash">{t('bank.counterpartyCash')}</option>
+                <option value="external">{t('bank.counterpartyExternal')}</option>
+              </select>
+            </label>
             <label className={fm.label}>
               {t('bank.amount')}
               <div className="relative mt-1">

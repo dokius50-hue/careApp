@@ -5,8 +5,10 @@ import { debugLog } from '../lib/debugLog.js';
 const AuthContext = createContext(null);
 
 function getRedirectBaseUrl() {
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin;
+  }
   if (import.meta.env.VITE_APP_URL) return import.meta.env.VITE_APP_URL;
-  if (typeof window !== 'undefined') return window.location.origin;
   return 'https://shopeto.org';
 }
 
@@ -54,13 +56,47 @@ export const AuthProvider = ({ children }) => {
     justRegistered,
     clearJustRegistered: () => setJustRegistered(false),
     setJustRegistered,
-    signIn: (params) => supabase.auth.signInWithPassword(params),
+    signIn: async (params) => {
+      const betterAuth =
+        typeof supabase.auth.getBetterAuthInstance === 'function'
+          ? supabase.auth.getBetterAuthInstance()
+          : null;
+      if (betterAuth?.signIn?.email) {
+        const result = await betterAuth.signIn.email({
+          email: params.email,
+          password: params.password,
+          callbackURL: baseUrl
+        });
+        if (result?.error) {
+          const message = result.error.message || result.error.statusText || 'Sign in failed';
+          return { data: { user: null, session: null }, error: { message } };
+        }
+        const sessionResult = await supabase.auth.getSession();
+        const nextSession = sessionResult.data?.session ?? null;
+        setSession(nextSession);
+        setUser(nextSession?.user ?? null);
+        if (!nextSession) {
+          return {
+            data: { user: null, session: null },
+            error: { message: 'Signed in, but no session was stored. Try refreshing.' }
+          };
+        }
+        return sessionResult;
+      }
+      return supabase.auth.signInWithPassword(params);
+    },
     signUp: (params) =>
       supabase.auth.signUp({
         ...params,
+        name: params.name || params.email?.split('@')[0] || 'User',
         options: { emailRedirectTo: baseUrl }
       }),
-    signOut: () => supabase.auth.signOut(),
+    signOut: async () => {
+      const result = await supabase.auth.signOut();
+      setSession(null);
+      setUser(null);
+      return result;
+    },
     resetPasswordForEmail: (email) =>
       supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${baseUrl}/update-password`

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useOrg } from '../context/OrgContext.jsx';
 import { supabase } from '../lib/supabase.js';
+import { netlifyFunctionUrl } from '../lib/functions.js';
 import CreateOrgModal from '../components/CreateOrgModal.jsx';
 
 const FONT_SIZE_KEY = 'caritas_font_size';
@@ -129,16 +130,24 @@ const SettingsPage = () => {
         setAddMemberStatus('Please sign in again to send an invite.');
         return;
       }
-      const redirectTo = typeof window !== 'undefined' ? window.location.origin : '';
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/invite-user-to-org`;
-      const res = await fetch(url, {
+      const { error: inviteRpcError } = await supabase.rpc('invite_email_to_org', {
+        p_org_id: currentOrgId,
+        p_email: pendingInviteEmail
+      });
+      if (inviteRpcError) {
+        setAddMemberStatus(inviteRpcError.message || 'Invite failed');
+        return;
+      }
+      const res = await fetch(netlifyFunctionUrl('send-invite-email'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || ''
+          Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ email: pendingInviteEmail, org_id: currentOrgId, redirect_to: redirectTo })
+        body: JSON.stringify({
+          email: pendingInviteEmail,
+          orgName: currentOrg?.name ?? ''
+        })
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {

@@ -32,7 +32,7 @@ To regenerate these screenshots while the dev server is running: `node scripts/c
 | Frontend | React + Vite |
 | Styling | Tailwind CSS |
 | Charts | Recharts |
-| Backend / Database / Auth | Supabase |
+| Backend / Database / Auth | Neon (Postgres + Auth + Data API) |
 | Internationalisation | i18next |
 | PDF Export | react-to-print |
 | PWA | vite-plugin-pwa |
@@ -74,10 +74,12 @@ Requires `E2E_USER_EMAIL`, `E2E_USER_PASSWORD`, and optionally `E2E_USER_EMAIL_B
 
 ---
 
-## Supabase Setup
+## Backend setup (Neon)
+
+Use Neon Auth + Data API. Schema and RLS live in `neon/schema.sql`. The client is `@neon/neon-js/supabase` (same `.from()` / `.auth` / `.rpc()` calls as before).
 
 ### Authentication
-Use Supabase Auth with email/password. No third-party OAuth needed for now. Email invite links are a Phase 2 feature — for now, a user creates an account and is manually added to an organisation by another admin.
+Use Neon Auth with email/password. No third-party OAuth needed for now. Email invite links are a Phase 2 feature — for now, a user creates an account and is manually added to an organisation by another admin.
 
 ### Row Level Security
 **RLS must be enabled on every table without exception.** Before marking any feature as complete, verify it works correctly when logged in as a user who belongs to a *different* organisation — they must see zero data.
@@ -213,7 +215,7 @@ src/
     Volunteers.jsx
     Settings.jsx
   lib/
-    supabase.js      ← Supabase client initialisation
+    supabase.js      ← Neon client (Supabase-compatible API)
   App.jsx
   main.jsx
 ```

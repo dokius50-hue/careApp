@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useReactToPrint } from 'react-to-print';
 import { useOrg } from '../context/OrgContext.jsx';
 import { supabase } from '../lib/supabase.js';
+import { netlifyFunctionUrl } from '../lib/functions.js';
 import { formatEuro } from '../lib/money.js';
 import { formatDisplayDate, formatDisplayDateTime, getLocalDateString } from '../lib/dates.js';
 
@@ -546,14 +547,19 @@ const ExportOverlay = ({ onClose, context }) => {
         setSendStatus(t('exportOverlay.emailNoData') || 'Could not build report data');
         return;
       }
-      const { error } = await supabase.functions.invoke('send-report-email', {
-        body: { to: email.trim(), payload },
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      const res = await fetch(netlifyFunctionUrl('send-report-email'), {
+        method: 'POST',
         headers: {
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`
-        }
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ to: email.trim(), payload })
       });
-      if (error) {
-        setSendStatus(error.message || 'Could not send email');
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSendStatus(body?.error || res.statusText || 'Could not send email');
       } else {
         setSendStatus('sent');
       }

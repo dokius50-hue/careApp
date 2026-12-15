@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173**. Sign in with a Supabase user; create or switch org as needed.
+Open **http://localhost:5173**. Sign in with a Neon Auth user; create or switch org as needed.
 
 ---
 
@@ -22,11 +22,12 @@ Open **http://localhost:5173**. Sign in with a Supabase user; create or switch o
 Create `.env` in the project root (do not commit it):
 
 ```env
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
+VITE_NEON_AUTH_BASE_URL=
+VITE_NEON_DATA_API_URL=
+VITE_APP_URL=https://shopeto.org
 ```
 
-Get both from Supabase Dashboard → Project Settings → API.
+Filled by `neon init` / `neon env pull` (copy Auth and Data API URLs into the `VITE_` keys). Run `neon/schema.sql` against the linked branch. Org data was copied from Supabase; passwords were not — existing users must use Forgot password, not Sign up again.
 
 ---
 
@@ -46,37 +47,17 @@ Get both from Supabase Dashboard → Project Settings → API.
 
 ---
 
-## Supabase Edge Function: send-report-email
+## Email (Netlify + Resend)
 
-- **Role:** Receives `{ to, payload }`, renders a short HTML report, sends it via Resend to `to`.
-- **Auth:** Gateway expects `Authorization: Bearer <anon key>` (or valid user JWT). No custom auth inside the function.
-- **Config:** In Supabase Dashboard → Edge Functions → `send-report-email`:
-  - **Verify JWT** = OFF (so anon key works).
-  - Secrets: `RESEND_API_KEY` (from Resend).
-- **From address:** Default is `reports@shopeto.org` (official domain). Resend returns 403 until the domain is verified. To fix:
-  - **Option A:** Set secret `REPORT_FROM_EMAIL=onboarding@resend.dev`, redeploy → emails send from Resend’s test sender.
-  - **Option B:** In Resend add and verify **shopeto.org**, add the DNS records in Namescheap, then redeploy (no secret needed; default is already reports@shopeto.org).
-- **Redeploy after code/secret changes:**
-  ```bash
-  npx supabase functions deploy send-report-email --project-ref nnaqadncxiciwwbwurcm
-  ```
-  (Requires `npx supabase login` once.)
+Report and invite emails go through `netlify/functions/send-report-email.mjs` and `send-invite-email.mjs`. Set `RESEND_API_KEY` or `RESEND_API_KEY_SHOPETO` (and optionally `REPORT_FROM_EMAIL`, `SITE_URL`) in Netlify env. Local email: `npx netlify dev`.
 
----
-
-## Testing the email path from the terminal
+Default from-address is `reports@shopeto.org`. Resend returns 403 until the domain is verified; use `REPORT_FROM_EMAIL=onboarding@resend.dev` for tests.
 
 ```bash
-ANON="your-anon-key-from-.env"
-curl -s -X POST "https://nnaqadncxiciwwbwurcm.supabase.co/functions/v1/send-report-email" \
+curl -s -X POST "http://localhost:8888/.netlify/functions/send-report-email" \
   -H "Content-Type: application/json" \
-  -H "apikey: $ANON" \
-  -H "Authorization: Bearer $ANON" \
   -d '{"to":"you@example.com","payload":{"orgName":"Test","dateFrom":"2025-01-01","dateTo":"2025-01-31","generatedAt":"2025-01-31 12:00","reportData":{}}}'
 ```
-
-- 401 → auth/headers or JWT verification still on.
-- 502 with Resend message → auth OK; fix `from` domain or use `onboarding@resend.dev`.
 
 ---
 

@@ -23,6 +23,8 @@ export const OrgProvider = ({ children }) => {
     const load = async () => {
       setLoading(true);
 
+      await supabase.rpc('apply_org_invites_for_me');
+
       const { data, error } = await supabase
         .from('org_members')
         .select('org_id, organisations ( id, name, deleted_at )')

@@ -7,6 +7,7 @@ import ExportOverlay from '../components/ExportOverlay.jsx';
 import FormModal, { formModalClasses as fm } from '../components/FormModal.jsx';
 import { formatDisplayDate, formatDateDMonYYYY, getLocalDateString, parseDisplayDateToIso } from '../lib/dates.js';
 import { formatEuro, parseEuroToCents } from '../lib/money.js';
+import { BANK_NOTE_MARKERS, appendMarkerToNote, noteHasMarker } from '../lib/ledgerMarkers.js';
 
 const tagsFromString = (s) =>
   (s || '')
@@ -25,10 +26,13 @@ const IncomeExpensesPage = () => {
   const [incomeList, setIncomeList] = useState([]);
   const [expenseList, setExpenseList] = useState([]);
   const [bankBalanceCents, setBankBalanceCents] = useState(null);
+  const [cashOnHandCents, setCashOnHandCents] = useState(null);
   const [showAddIncome, setShowAddIncome] = useState(false);
   const [showAddExpense, setShowAddExpense] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [editingEntry, setEditingEntry] = useState(null);
+  const [incomeAccount, setIncomeAccount] = useState('cash');
+  const [expenseAccount, setExpenseAccount] = useState('cash');
 
   const loadData = async () => {
     if (!currentOrgId) return;
@@ -55,15 +59,32 @@ const IncomeExpensesPage = () => {
     const active = accountsRes.data?.[0] ?? null;
     if (!active) {
       setBankBalanceCents(null);
+      setCashOnHandCents(null);
       return;
     }
     const { data: txList } = await supabase
       .from('bank_transactions')
-      .select('amount_cents, type')
+      .select('amount_cents, type, note')
       .eq('org_id', currentOrgId);
     const deposits = (txList ?? []).filter((tx) => tx.type === 'deposit').reduce((s, tx) => s + (tx.amount_cents || 0), 0);
     const withdrawals = (txList ?? []).filter((tx) => tx.type === 'withdrawal').reduce((s, tx) => s + (tx.amount_cents || 0), 0);
     setBankBalanceCents((active.opening_balance_cents || 0) + deposits - withdrawals);
+
+    const incomeTotal = (incomeRes.data ?? []).reduce((s, r) => s + (r.amount_cents || 0), 0);
+    const expenseTotal = (expenseRes.data ?? []).reduce((s, r) => s + (r.amount_cents || 0), 0);
+    const linkedIncomeDeposits = (txList ?? [])
+      .filter((tx) => tx.type === 'deposit' && noteHasMarker(tx.note, '[linked_income:'))
+      .reduce((s, tx) => s + (tx.amount_cents || 0), 0);
+    const linkedExpenseWithdrawals = (txList ?? [])
+      .filter((tx) => tx.type === 'withdrawal' && noteHasMarker(tx.note, '[linked_expense:'))
+      .reduce((s, tx) => s + (tx.amount_cents || 0), 0);
+    const transferDeposits = (txList ?? [])
+      .filter((tx) => tx.type === 'deposit' && !noteHasMarker(tx.note, '[linked_income:') && !noteHasMarker(tx.note, BANK_NOTE_MARKERS.noCashImpact))
+      .reduce((s, tx) => s + (tx.amount_cents || 0), 0);
+    const transferWithdrawals = (txList ?? [])
+      .filter((tx) => tx.type === 'withdrawal' && !noteHasMarker(tx.note, '[linked_expense:') && !noteHasMarker(tx.note, BANK_NOTE_MARKERS.noCashImpact))
+      .reduce((s, tx) => s + (tx.amount_cents || 0), 0);
+    setCashOnHandCents((incomeTotal - expenseTotal) - linkedIncomeDeposits + linkedExpenseWithdrawals - transferDeposits + transferWithdrawals);
   };
 
   useEffect(() => {
@@ -78,15 +99,28 @@ const IncomeExpensesPage = () => {
     const date = parseDisplayDateToIso(form.date.value);
     const tags = tagsFromString(form.tags.value);
     if (!name || amountCents <= 0 || !currentOrgId || !user?.id) return;
-    await supabase.from('income_entries').insert({
+    const { data: rows } = await supabase.from('income_entries').insert({
       org_id: currentOrgId,
       created_by: user.id,
       name,
       amount_cents: amountCents,
       date,
       tags
-    });
+    }).select('id');
+    const incomeId = rows?.[0]?.id ?? null;
+    if (incomeAccount === 'bank' && incomeId) {
+      const marker = BANK_NOTE_MARKERS.linkedIncome(incomeId);
+      const note = appendMarkerToNote(`Income: ${name}`, marker);
+      await supabase.from('bank_transactions').insert({
+        org_id: currentOrgId,
+        amount_cents: amountCents,
+        note,
+        date,
+        type: 'deposit'
+      });
+    }
     setShowAddIncome(false);
+    setIncomeAccount('cash');
     void loadData();
   };
 
@@ -98,15 +132,28 @@ const IncomeExpensesPage = () => {
     const date = parseDisplayDateToIso(form.date.value);
     const tags = tagsFromString(form.tags.value);
     if (!name || amountCents <= 0 || !currentOrgId || !user?.id) return;
-    await supabase.from('expense_entries').insert({
+    const { data: rows } = await supabase.from('expense_entries').insert({
       org_id: currentOrgId,
       created_by: user.id,
       name,
       amount_cents: amountCents,
       date,
       tags
-    });
+    }).select('id');
+    const expenseId = rows?.[0]?.id ?? null;
+    if (expenseAccount === 'bank' && expenseId) {
+      const marker = BANK_NOTE_MARKERS.linkedExpense(expenseId);
+      const note = appendMarkerToNote(`Expense: ${name}`, marker);
+      await supabase.from('bank_transactions').insert({
+        org_id: currentOrgId,
+        amount_cents: amountCents,
+        note,
+        date,
+        type: 'withdrawal'
+      });
+    }
     setShowAddExpense(false);
+    setExpenseAccount('cash');
     void loadData();
   };
 
@@ -120,6 +167,9 @@ const IncomeExpensesPage = () => {
     const tags = tagsFromString(form.tags.value);
     if (!name || amountCents <= 0) return;
     await supabase.from('income_entries').update({ name, amount_cents: amountCents, date, tags }).eq('id', editingEntry.row.id);
+    const marker = BANK_NOTE_MARKERS.linkedIncome(editingEntry.row.id);
+    const note = appendMarkerToNote(`Income: ${name}`, marker);
+    await supabase.from('bank_transactions').update({ amount_cents: amountCents, date, note }).like('note', `%${marker}%`);
     setEditingEntry(null);
     void loadData();
   };
@@ -134,20 +184,27 @@ const IncomeExpensesPage = () => {
     const tags = tagsFromString(form.tags.value);
     if (!name || amountCents <= 0) return;
     await supabase.from('expense_entries').update({ name, amount_cents: amountCents, date, tags }).eq('id', editingEntry.row.id);
+    const marker = BANK_NOTE_MARKERS.linkedExpense(editingEntry.row.id);
+    const note = appendMarkerToNote(`Expense: ${name}`, marker);
+    await supabase.from('bank_transactions').update({ amount_cents: amountCents, date, note }).like('note', `%${marker}%`);
     setEditingEntry(null);
     void loadData();
   };
 
   const handleDeleteIncome = async () => {
     if (!editingEntry?.row?.id) return;
+    const marker = BANK_NOTE_MARKERS.linkedIncome(editingEntry.row.id);
     await supabase.from('income_entries').delete().eq('id', editingEntry.row.id);
+    await supabase.from('bank_transactions').delete().like('note', `%${marker}%`);
     setEditingEntry(null);
     void loadData();
   };
 
   const handleDeleteExpense = async () => {
     if (!editingEntry?.row?.id) return;
+    const marker = BANK_NOTE_MARKERS.linkedExpense(editingEntry.row.id);
     await supabase.from('expense_entries').delete().eq('id', editingEntry.row.id);
+    await supabase.from('bank_transactions').delete().like('note', `%${marker}%`);
     setEditingEntry(null);
     void loadData();
   };
@@ -172,6 +229,9 @@ const IncomeExpensesPage = () => {
       <section className="rounded-xl bg-slate-900 p-4 text-white">
         <p className="text-xs uppercase tracking-wide text-slate-300">{t('incomeExpenses.netCashPosition')}</p>
         <p className="mt-1 text-2xl font-semibold" data-testid="income-expenses-net-cash">{formatEuro(netCashCents)}</p>
+        <p className="mt-2 text-sm text-slate-300">
+          {t('incomeExpenses.cashOnHand')}: {cashOnHandCents == null ? '—' : formatEuro(cashOnHandCents)}
+        </p>
         <p className="mt-2 text-sm text-slate-300">
           {t('incomeExpenses.bankAccountPosition')}: {bankBalanceCents == null ? t('bank.noBankAccount') : formatEuro(bankBalanceCents)}
         </p>
@@ -249,6 +309,18 @@ const IncomeExpensesPage = () => {
         <FormModal open onClose={() => setShowAddIncome(false)} title={t('incomeExpenses.addIncome')}>
           <form onSubmit={handleAddIncome} className="space-y-3">
             <label className={fm.label}>
+              {t('incomeExpenses.account')}
+              <select
+                className={`mt-1 ${fm.input}`}
+                value={incomeAccount}
+                onChange={(e) => setIncomeAccount(e.target.value)}
+                data-testid="income-account-select"
+              >
+                <option value="cash">{t('incomeExpenses.accountCash')}</option>
+                <option value="bank">{t('incomeExpenses.accountBank')}</option>
+              </select>
+            </label>
+            <label className={fm.label}>
               {t('incomeExpenses.name')}
               <input type="text" name="name" className={`mt-1 ${fm.input}`} required />
             </label>
@@ -282,6 +354,18 @@ const IncomeExpensesPage = () => {
       {showAddExpense && (
         <FormModal open onClose={() => setShowAddExpense(false)} title={t('incomeExpenses.addExpense')}>
           <form onSubmit={handleAddExpense} className="space-y-3">
+            <label className={fm.label}>
+              {t('incomeExpenses.account')}
+              <select
+                className={`mt-1 ${fm.input}`}
+                value={expenseAccount}
+                onChange={(e) => setExpenseAccount(e.target.value)}
+                data-testid="expense-account-select"
+              >
+                <option value="cash">{t('incomeExpenses.accountCash')}</option>
+                <option value="bank">{t('incomeExpenses.accountBank')}</option>
+              </select>
+            </label>
             <label className={fm.label}>
               {t('incomeExpenses.name')}
               <input type="text" name="name" className={`mt-1 ${fm.input}`} required />
